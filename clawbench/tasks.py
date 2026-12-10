@@ -12,6 +12,15 @@ from clawbench.query_catalog import apply_query_metadata_overrides
 from clawbench.schemas import TaskDefinition
 
 
+def _has_tier_directory(candidate: Path) -> bool:
+    """True when candidate is a directory that contains a tier* directory."""
+    if not candidate.is_dir():
+        return False
+    if (candidate / "tier1").is_dir():
+        return True
+    return any(path.is_dir() for path in candidate.glob("tier*"))
+
+
 def _resolve_tasks_dir() -> Path:
     """Resolve the tasks directory at import time.
 
@@ -25,7 +34,9 @@ def _resolve_tasks_dir() -> Path:
     env_dir = os.environ.get("CLAWBENCH_TASKS_DIR", "").strip()
     if env_dir:
         candidate = Path(env_dir).expanduser().resolve()
-        if (candidate / "tier1").is_dir() or candidate.glob("tier*"):
+        # A glob iterator is always truthy, even when it yields nothing.
+        # Only accept the override when a tier directory is actually present.
+        if _has_tier_directory(candidate):
             return candidate
 
     # 2. Sibling of the package source (works for source checkouts).
